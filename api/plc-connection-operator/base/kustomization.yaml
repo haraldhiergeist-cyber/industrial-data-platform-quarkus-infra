@@ -4,3 +4,5 @@ namespace: industrial-quarkus
 resources:
   - serviceaccount.yaml
   - deployment.yaml
+  - plcconnection-crd.yaml
+  - rbac.yaml
