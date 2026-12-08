@@ -5,4 +5,4 @@ resources:
   - ../../base
 images:
   - name: harbor.lab.harald-hiergeist.de/sharvester/plc-connection-operator
-    newTag: replace-with-published-tag
+    newTag: f6efd0f9
