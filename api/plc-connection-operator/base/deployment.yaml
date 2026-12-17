@@ -30,3 +30,8 @@ spec:
             limits:
               cpu: 500m
               memory: 512Mi
+          env:
+            - name: PLC_WORKER_IMAGE
+              value: harbor.lab.harald-hiergeist.de/sharvester/plc-collector:latest
+            - name: PLC_WORKER_PULL_SECRET
+              value: "harbor-regcred"
