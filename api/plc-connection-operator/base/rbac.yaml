@@ -1,0 +1,55 @@
+# Read access to the PLCConnection CRD definition (cluster-scoped).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: plc-connection-operator-crd-reader
+rules:
+  - apiGroups: ["apiextensions.k8s.io"]
+    resources: ["customresourcedefinitions"]
+    resourceNames: ["plcconnections.plc.hiergeist.de"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: plc-connection-operator-crd-reader
+subjects:
+  - kind: ServiceAccount
+    name: plc-connection-operator
+    namespace: industrial-quarkus
+roleRef:
+  kind: ClusterRole
+  name: plc-connection-operator-crd-reader
+  apiGroup: rbac.authorization.k8s.io
+---
+# Namespace-scoped permissions for the primary custom resources and
+# the ConfigMap/Deployment managed dependent resources.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: plc-connection-operator
+  namespace: industrial-quarkus
+rules:
+  - apiGroups: ["plc.hiergeist.de"]
+    resources: ["plcconnections"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: plc-connection-operator
+  namespace: industrial-quarkus
+subjects:
+  - kind: ServiceAccount
+    name: plc-connection-operator
+    namespace: industrial-quarkus
+roleRef:
+  kind: Role
+  name: plc-connection-operator
+  apiGroup: rbac.authorization.k8s.io
