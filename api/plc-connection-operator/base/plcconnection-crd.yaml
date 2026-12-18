@@ -17,6 +17,9 @@ spec:
         properties:
           spec:
             properties:
+              active:
+                type: "boolean"
+                default: true
               connectionString:
                 type: "string"
               pollInterval:
