@@ -21,3 +21,36 @@ spec:
                 name: plc-query-service
                 port:
                   number: 80
+---
+# Shared API entry point. Keep the existing query-only host above for compatibility.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: plc-api
+  namespace: industrial-quarkus
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-production
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - plc-api-quarkus.lab.harald-hiergeist.de
+      secretName: plc-api-quarkus-tls
+  rules:
+    - host: plc-api-quarkus.lab.harald-hiergeist.de
+      http:
+        paths:
+          - path: /api/connections
+            pathType: Prefix
+            backend:
+              service:
+                name: plc-connection-manager
+                port:
+                  number: 80
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: plc-query-service
+                port:
+                  number: 80
