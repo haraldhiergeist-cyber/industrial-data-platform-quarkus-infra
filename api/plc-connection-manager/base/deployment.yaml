@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: plc-connection-manager
+  namespace: industrial-quarkus
+  labels:
+    app.kubernetes.io/name: plc-connection-manager
+    app.kubernetes.io/part-of: industrial-data-platform-quarkus
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: plc-connection-manager
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: plc-connection-manager
+    spec:
+      serviceAccountName: plc-connection-manager
+      imagePullSecrets:
+        - name: harbor-regcred
+      containers:
+        - name: plc-connection-manager
+          image: harbor.lab.harald-hiergeist.de/industrial-quarkus/plc-connection-manager:replace-after-first-pipeline
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: PLC_CONNECTIONS_NAMESPACE
+              value: industrial-quarkus
+            - name: KEYCLOAK_ISSUER_URI
+              value: https://keycloak.lab.harald-hiergeist.de/realms/industrial
+            - name: OIDC_CLIENT_ID
+              value: plc-industrial-ui
+            - name: CORS_ORIGINS
+              value: https://plc-ui-quarkus.lab.harald-hiergeist.de,http://localhost:4200
+          startupProbe:
+            httpGet:
+              path: /q/health/started
+              port: http
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /q/health/ready
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /q/health/live
+              port: http
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
