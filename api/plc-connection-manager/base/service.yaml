@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: plc-connection-manager
+  namespace: industrial-quarkus
+spec:
+  selector:
+    app.kubernetes.io/name: plc-connection-manager
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+  type: ClusterIP
