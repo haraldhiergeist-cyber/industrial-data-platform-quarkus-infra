@@ -5,4 +5,4 @@ resources:
   - ../../base
 images:
   - name: harbor.lab.harald-hiergeist.de/sharvester/plc-connection-manager
-    newTag: 4498d677ab60181b1aa041d1436c71195df9619a
+    newTag: 96ffc2044940d2e2aacf76b1630f63b22cbf436f
