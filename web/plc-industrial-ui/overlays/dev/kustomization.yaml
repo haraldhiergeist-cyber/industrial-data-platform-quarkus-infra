@@ -5,4 +5,4 @@ resources:
   - ../../base
 images:
   - name: harbor.lab.harald-hiergeist.de/sharvester/plc-industrial-ui
-    newTag: 9df3b95485e5e36439f5dd4f26914b52446f2e4b
+    newTag: d8a6e08f7bc02ef4e178ba09b412f452e6debe37
