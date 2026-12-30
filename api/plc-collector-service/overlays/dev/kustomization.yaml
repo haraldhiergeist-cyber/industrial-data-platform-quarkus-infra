@@ -5,4 +5,4 @@ resources:
   - ../../base
 images:
   - name: harbor.lab.harald-hiergeist.de/sharvester/plc-collector-service
-    newTag: 961d77c819f3ef54a3bb5b9eaf63b416e26e7562
+    newTag: d553aad4ad90a841b5bfa66700561a736fb9e782
