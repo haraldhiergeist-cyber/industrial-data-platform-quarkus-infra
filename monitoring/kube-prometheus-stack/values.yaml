@@ -37,8 +37,24 @@ prometheus:
 
 grafana:
   enabled: true
+
   ingress:
-    enabled: false
+    enabled: true
+    ingressClassName: traefik
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-production
+    hosts:
+      - grafana.lab.harald-hiergeist.de
+    path: /
+    pathType: Prefix
+    tls:
+      - secretName: grafana-tls
+        hosts:
+          - grafana.lab.harald-hiergeist.de
+
+  grafana.ini:
+    server:
+      root_url: https://grafana.lab.harald-hiergeist.de/
   persistence:
     enabled: true
     type: pvc
