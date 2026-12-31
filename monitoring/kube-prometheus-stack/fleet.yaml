@@ -1,0 +1,11 @@
+# Managed by Rancher Fleet. Register this path in the existing GitRepo for MAIN.
+# Important: do not use `namespace:` because this chart installs cluster-scoped CRDs/RBAC.
+defaultNamespace: monitoring
+
+helm:
+  releaseName: kube-prometheus-stack
+  repo: https://prometheus-community.github.io/helm-charts
+  chart: kube-prometheus-stack
+  version: 96.9.5
+  valuesFiles:
+    - values.yaml

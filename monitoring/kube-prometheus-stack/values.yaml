@@ -1,0 +1,84 @@
+# Central monitoring for the RKE2 main cluster (not the Harvester host cluster).
+# Explicitly use the three-replica Longhorn StorageClass on MAIN.
+# No ingress is enabled: use kubectl port-forward initially.
+
+prometheus:
+  ingress:
+    enabled: false
+  prometheusSpec:
+    replicas: 1
+    retention: 15d
+    # Keep headroom on the 50Gi volume; size retention is approximate.
+    retentionSize: 40GB
+    resources:
+      requests:
+        cpu: 250m
+        memory: 1Gi
+      limits:
+        memory: 4Gi
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: main-longhorn
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: 50Gi
+    # Allow monitoring of independently managed apps (for example the Go collectors)
+    # across namespaces when they expose ServiceMonitors / PodMonitors.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    serviceMonitorSelector: {}
+    serviceMonitorNamespaceSelector: {}
+    podMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelector: {}
+    podMonitorNamespaceSelector: {}
+    # Keep default PrometheusRules selected by the Helm release at first.
+
+grafana:
+  enabled: true
+  ingress:
+    enabled: false
+  persistence:
+    enabled: true
+    type: pvc
+    storageClassName: main-longhorn
+    accessModes:
+      - ReadWriteOnce
+    size: 10Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+  # No admin password in Git! The chart generates a Kubernetes Secret.
+  # Later use an externally managed Secret before exposing Grafana via Ingress.
+
+alertmanager:
+  enabled: true
+  ingress:
+    enabled: false
+  alertmanagerSpec:
+    replicas: 1
+    storage:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: main-longhorn
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: 2Gi
+
+# RKE2 often does not expose these internal control-plane metrics endpoints to
+# in-cluster scraping without additional configuration. Avoid misleading DOWN
+# targets at first; we can enable them explicitly after verifying the endpoints.
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeProxy:
+  enabled: false
