@@ -4,3 +4,4 @@ namespace: industrial-quarkus
 resources:
   - deployment.yaml
   - service.yaml
+  - servicemonitor.yaml

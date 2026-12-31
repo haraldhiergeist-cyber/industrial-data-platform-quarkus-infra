@@ -1,0 +1,20 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: plc-persist-service
+  namespace: industrial-quarkus
+  labels:
+    app.kubernetes.io/name: plc-persist-service
+    app.kubernetes.io/part-of: industrial-data-platform-quarkus
+spec:
+  namespaceSelector:
+    matchNames:
+      - industrial-quarkus
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: plc-persist-service
+  endpoints:
+    - port: http
+      path: /q/metrics
+      interval: 30s
+      scrapeTimeout: 10s
