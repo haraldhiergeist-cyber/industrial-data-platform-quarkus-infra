@@ -6,3 +6,4 @@ resources:
   - deployment.yaml
   - plcconnection-crd.yaml
   - rbac.yaml
+  - podmonitor.yaml

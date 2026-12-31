@@ -1,0 +1,26 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: plc-go-collectors
+  namespace: industrial-quarkus
+  labels:
+    app.kubernetes.io/name: plc-go-collectors
+    app.kubernetes.io/part-of: industrial-data-platform-quarkus
+spec:
+  namespaceSelector:
+    matchNames:
+      - industrial-quarkus
+  selector:
+    matchExpressions:
+      - key: plc.hiergeist.de/connection
+        operator: Exists
+  podMetricsEndpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s
+      relabelings:
+        - action: replace
+          sourceLabels:
+            - __meta_kubernetes_pod_label_plc_hiergeist_de_connection
+          targetLabel: plc_connection
