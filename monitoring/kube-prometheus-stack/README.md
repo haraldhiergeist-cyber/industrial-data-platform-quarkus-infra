@@ -1,45 +1,46 @@
-# Monitoring im sharvester / RKE2 Main-Cluster
+# Monitoring on sharvester / RKE2 Main Cluster
 
-Dieses Fleet-Bundle installiert den Community-`kube-prometheus-stack` im Namespace
-`monitoring`: Prometheus, Grafana, Alertmanager, Prometheus Operator,
-`kube-state-metrics` und `node-exporter`. Das Chart ist fest auf `96.9.5`
-gepinnt (Chart-Mindestversion Kubernetes 1.25). Die Kubernetes-CRDs und die
-clusterweiten Monitoring-Berechtigungen werden durch das Chart bereitgestellt.
+This Rancher Fleet bundle installs the community `kube-prometheus-stack` in the
+`monitoring` namespace: Prometheus, Grafana, Alertmanager, Prometheus Operator,
+`kube-state-metrics`, and `node-exporter`. The Helm chart is pinned to version
+`96.9.5` (minimum supported Kubernetes version: 1.25). The chart also installs
+the required Kubernetes CRDs and cluster-scoped monitoring permissions.
 
-## Speicher
+## Storage
 
-| Komponente | StorageClass | Angefordert |
+| Component | StorageClass | Requested capacity |
 | --- | --- | ---: |
-| Prometheus | `main-longhorn` (3 Replikate) | 50 GiB |
-| Grafana | `main-longhorn` (3 Replikate) | 10 GiB |
-| Alertmanager | `main-longhorn` (3 Replikate) | 2 GiB |
+| Prometheus | `main-longhorn` (3 replicas) | 50 GiB |
+| Grafana | `main-longhorn` (3 replicas) | 10 GiB |
+| Alertmanager | `main-longhorn` (3 replicas) | 2 GiB |
 
-Das sind **62 GiB logischer Speicher**; mit Longhorn-Replikationsfaktor 3
-ungefähr 186 GiB physisch vor Overhead/Snapshots. Vor der Bereitstellung
-freien Speicher im Main-Cluster prüfen. Die Retention beträgt 15 Tage,
-mit einer zusätzlichen ungefähren Größenbegrenzung von 40 GB für Prometheus.
-Longhorn-Replikation ersetzt kein Backup.
+This amounts to **62 GiB of logical storage** and approximately **186 GiB of
+physical storage** at a Longhorn replication factor of three, before overhead
+and snapshots. Check free space in the Main cluster before deployment.
 
-## Übernahme in die vorhandene GitOps-Struktur
+Prometheus retains data for 15 days, subject to an additional approximate size
+limit of 40 GB. Longhorn replication is not a substitute for backups.
 
-1. Den Ordner `monitoring/kube-prometheus-stack/` in das **interne Infra-GitLab**
-   (`industrial-data-platform-quarkus-infra`) kopieren. Keine Secrets einchecken.
-2. Prüfen, ob das bestehende Fleet-`GitRepo` dieses Verzeichnis bereits über
-   einen übergeordneten Pfad einsammelt. Falls nicht, den Pfad
-   `monitoring/kube-prometheus-stack` zu dessen `spec.paths` hinzufügen.
-   **Nur den Main-Cluster** als Ziel verwenden. Für einen Helm-Stack mit CRDs
-   muss Fleet ausreichende Cluster-Berechtigungen haben.
-3. Änderungen zunächst prüfen, dann nach `origin` pushen. `public` nur bei
-   gewünschter Veröffentlichung ebenfalls aktualisieren.
-4. Fleet sollte das Chart installieren. Helm lädt auch Chart-Dependencies aus
-   öffentlichen OCI-Registries (u. a. `ghcr.io`); dafür benötigt der
-   Fleet-Controller bzw. Helm-Job Netzwerkzugang.
+## Integrating with the existing GitOps setup
 
-Dieses Paket ändert nicht automatisch eine bestehende Fleet-`GitRepo`-Ressource,
-da deren Name/Namespace/Cluster-Target aus dem lokalen Main-Cluster bestimmt
-werden muss. Es wurde auch **nicht direkt im Cluster deployed**.
+1. Place `monitoring/kube-prometheus-stack/` in the **internal infrastructure
+   GitLab repository** (`industrial-data-platform-quarkus-infra`). Do not commit
+   secrets.
+2. Check whether the existing Fleet `GitRepo` already includes this directory
+   through a parent path. If not, add `monitoring/kube-prometheus-stack` to
+   `spec.paths`. Target **only the Main cluster**. Installing a Helm stack with
+   CRDs requires sufficient cluster-level permissions for Fleet.
+3. Review the changes, then push them to `origin`. Update `public` separately
+   if you also want to publish them on GitHub.
+4. Fleet installs the chart. Helm may download chart dependencies from public
+   OCI registries, including `ghcr.io`, so the relevant Fleet controller or Helm
+   job needs network access.
 
-## Prüfung vor der Installation
+The bundle does not automatically create or modify the Fleet `GitRepo`
+resource: its name, namespace, and cluster target depend on the existing
+Main-cluster setup. Adding the files to Git alone does not deploy the chart.
+
+## Pre-installation checks
 
 ```bash
 kubectl config current-context
@@ -49,20 +50,20 @@ kubectl get storageclass main-longhorn
 kubectl get pods -A | grep -Ei 'prometheus|grafana|alertmanager' || true
 ```
 
-Für die tatsächliche Kubernetes-Version:
+Check the actual Kubernetes server version:
 
 ```bash
 kubectl version
 ```
 
-Das Chart benötigt Kubernetes >=1.25. Falls `monitoring` noch nicht existiert,
-kann Fleet den Default-Namespace anlegen; bei Bedarf vorher explizit:
+The chart requires Kubernetes 1.25 or newer. Fleet can create the default
+namespace if necessary. To create it explicitly:
 
 ```bash
 kubectl create namespace monitoring --dry-run=client -o yaml | kubectl apply -f -
 ```
 
-## Nach dem Fleet-Deployment
+## Verifying the Fleet deployment
 
 ```bash
 kubectl -n monitoring get pods
@@ -70,60 +71,80 @@ kubectl -n monitoring get pvc
 kubectl -n monitoring get prometheus,alertmanager
 kubectl -n monitoring get servicemonitor,podmonitor
 kubectl -n monitoring get svc | grep -E 'grafana|prometheus'
+kubectl -n monitoring get ingress
+kubectl -n monitoring get certificate
 ```
 
-Alle PVCs sollten `Bound` sein und die erwartete StorageClass
-`main-longhorn` verwenden.
+All persistent volume claims should be `Bound` and use the `main-longhorn`
+StorageClass.
 
-Grafana zunächst lokal öffnen (kein externer Ingress):
+### Grafana access
+
+The current `values.yaml` enables a Grafana HTTPS Ingress through Traefik and
+cert-manager:
+
+- URL: `https://grafana.lab.harald-hiergeist.de/`
+- Ingress class: `traefik`
+- Cluster issuer: `letsencrypt-production`
+- TLS secret: `grafana-tls`
+
+DNS must point to the cluster's existing ingress endpoint. The Grafana login
+still needs to be secured separately; HTTPS alone does not authenticate users.
+
+For access without relying on DNS or the Ingress, use local port forwarding:
 
 ```bash
 kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 3000:80
 ```
 
-Danach `http://localhost:3000` im Browser öffnen. Standardbenutzer `admin`;
-Passwort liegt in einem bei Installation erzeugten Kubernetes-Secret:
+Open `http://localhost:3000`. The initial username is `admin`; the password
+is stored in a Kubernetes Secret created during installation:
 
 ```bash
 kubectl -n monitoring get secret kube-prometheus-stack-grafana \
   -o jsonpath='{.data.admin-password}' | base64 --decode
 ```
 
-Das Passwort nicht in Git oder Screenshots veröffentlichen.
+Do not publish this password in Git, logs, or screenshots. Replace the initial
+credentials with a properly managed administrator credential and consider
+Keycloak OIDC before exposing Grafana beyond a trusted network.
 
-Prometheus zur Diagnose lokal:
+### Prometheus access
+
+Prometheus has **no external Ingress**. Use port forwarding for diagnostics:
 
 ```bash
 kubectl -n monitoring port-forward svc/kube-prometheus-stack-prometheus 9090:9090
 ```
 
-Anschließend `http://localhost:9090/targets` öffnen. Die Kontrollkomponenten
-`kubeControllerManager`, `kubeScheduler`, `kubeEtcd`, `kubeProxy` sind für die
-erste RKE2-Installation bewusst deaktiviert; nach separater Endpoint-Prüfung
-können wir sie später aktivieren.
+Then open `http://localhost:9090/targets`.
 
-Die Selektoren lassen ServiceMonitors und PodMonitors aus anderen Namespaces
-zu. Der Go-Collector besitzt aktuell **noch keinen `/metrics`-Endpunkt**; für
-ihn müssen wir diesen zuerst ergänzen und danach einen PodMonitor anlegen.
-Solange das nicht geschehen ist, gibt es noch keinen SPS-Status in Prometheus
-oder in der Angular-UI.
+The `kubeControllerManager`, `kubeScheduler`, `kubeEtcd`, and `kubeProxy`
+monitoring components are intentionally disabled for the initial RKE2 setup.
+They can be enabled later after checking the relevant metrics endpoints.
 
-## Sicherheits- und Betriebsaspekte
+The selectors permit ServiceMonitors and PodMonitors from other namespaces.
+The Go PLC collector does **not yet expose a `/metrics` endpoint** in the
+referenced implementation. Add that endpoint and a PodMonitor before expecting
+PLC connection status in Prometheus or the Angular UI.
 
-- Kein Ingress für Grafana, Prometheus oder Alertmanager in diesem ersten Schritt.
-- Grafana-Passwort nicht in Git speichern; für einen dauerhaften Betrieb
-  später auf ein extern verwaltetes Secret und gegebenenfalls Keycloak-OIDC umstellen.
-- Alertmanager ist installiert, aber externe Benachrichtigungskanäle sind noch
-  nicht eingerichtet.
-- Longhorn-Volumes können je nach Node- und Storage-Auslastung zusätzlichen
-  Platz für Snapshots/Overhead benötigen.
-- Ein Helm-Upgrade kann ein separates CRD-Upgrade erfordern. Chart-Version nicht
-  unkontrolliert erhöhen.
-- Für das gesamte Main-Cluster-Monitoring ist zusätzlicher Ressourcenverbrauch
-  zu erwarten; bei Bedarf `values.yaml` nach erster Messung nachjustieren.
+## Security and operations
 
-## Rücknahme
+- Grafana is exposed through HTTPS; Prometheus and Alertmanager remain internal.
+- Do not store Grafana administrator credentials in Git. For ongoing operations,
+  use an externally managed Kubernetes Secret and consider Keycloak OIDC.
+- Alertmanager is installed, but external notification channels have not been
+  configured yet.
+- Longhorn volumes may need additional capacity for snapshots and storage
+  overhead, depending on node utilization.
+- Helm upgrades can require separate CRD upgrade procedures. Do not upgrade
+  the pinned chart version without reviewing compatibility and CRD changes.
+- Monitoring the full Main cluster adds CPU, memory, and storage usage. Review
+  measured consumption and adjust `values.yaml` if needed.
 
-Ein Entfernen des Fleet-Pfads/Helm-Releases kann die Monitoring-Ressourcen
-löschen; persistente PVCs sind gesondert auf ihren Retain/Delete-Lifecycle zu
-prüfen. **Nicht die Volumes löschen, ohne den Datenverlust zu berücksichtigen.**
+## Uninstalling or rolling back
+
+Removing the Fleet path or Helm release can delete monitoring resources.
+Check the reclaim and retention lifecycle of persistent volume claims and
+volumes separately. **Do not delete persistent storage without accounting for
+the resulting data loss.**
